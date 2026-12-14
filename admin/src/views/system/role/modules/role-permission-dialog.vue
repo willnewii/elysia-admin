@@ -271,13 +271,48 @@ const toggleSelectAll = () => {
 }
 
 /**
- * 处理树节点选中状态变化
+ * 收集指定节点的全部子孙 key（含按钮节点的 btn_xxx）
  */
-const handleTreeCheck = () => {
+const getDescendantKeys = (node: MenuListItem): (number | string)[] => {
+  const keys: (number | string)[] = []
+  const traverse = (list?: MenuListItem[]): void => {
+    list?.forEach((child) => {
+      if (child.menuId !== undefined && child.menuId !== null) {
+        keys.push(child.menuId)
+      }
+      traverse(child.children)
+    })
+  }
+  traverse(node.children)
+  return keys
+}
+
+/**
+ * 更新“全部选择”按钮状态
+ */
+const updateSelectAllState = () => {
   const tree = treeRef.value
   if (!tree) return
   const checkedKeys = tree.getCheckedKeys()
   const allKeys = getAllNodeKeys(menuTreeData.value)
   isSelectAll.value = checkedKeys.length === allKeys.length && allKeys.length > 0
+}
+
+/**
+ * 处理树节点选中状态变化
+ * 仅在节点处于折叠状态时，级联勾选/取消其全部子孙（展开时仍只操作当前节点）
+ */
+const handleTreeCheck = (data: MenuListItem) => {
+  const tree = treeRef.value
+  if (!tree) return
+  const nodeKey = data.menuId
+  if (!data.isAuthButton && nodeKey !== undefined && nodeKey !== null) {
+    const node = tree.getNode(nodeKey)
+    if (node && !node.expanded) {
+      const checked = node.checked ?? false
+      getDescendantKeys(data).forEach((key) => tree.setChecked(key, checked, false))
+    }
+  }
+  updateSelectAllState()
 }
 </script>
